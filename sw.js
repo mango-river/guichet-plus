@@ -1,6 +1,6 @@
 /* Guichet Plus – service worker (offline).
-   To publish an update: change CACHE below (guichetplus-v1 -> guichetplus-v2, ...). */
-var CACHE = 'guichetplus-v1';
+   To publish an update: change CACHE below (guichetplus-v1.0.0 -> guichetplus-v1.0.1, ...). */
+var CACHE = 'guichetplus-v1.0.1';
 var FILES = [
   './',
   './index.html',
