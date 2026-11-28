@@ -121,6 +121,8 @@ input.invalid{border-color:var(--bad);background:var(--badbg)}
 .databar .btns{display:flex;gap:10px}
 .databar .btns .secondary{flex:1;min-height:52px;font-size:17px}
 .databar .danger{color:var(--bad);border-color:var(--bad)}
+.appver{margin:22px 0 6px;text-align:center;color:var(--ink2);font-size:14px}
+.bkinfo{margin:0 0 12px;padding:10px 14px;font-size:16px}
 .chk{display:flex;gap:12px;align-items:center;margin:14px 0 4px;font-weight:600}
 .chk input{width:28px;height:28px;min-height:0;flex:none}
 .rrow{display:grid;grid-template-columns:1fr 1fr 52px;gap:10px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 12px}
@@ -210,6 +212,7 @@ input.invalid{border-color:var(--bad);background:var(--badbg)}
     <div class="databar">
       <h3 data-i18n="dataTitle"></h3>
       <p class="note" data-i18n="dataHelp"></p>
+      <p id="backupInfo" class="bkinfo"></p>
       <div class="btns">
         <button id="expBtn" class="secondary" type="button" data-i18n="exportBtn"></button>
         <button id="impBtn" class="secondary" type="button" data-i18n="importBtn"></button>
@@ -218,6 +221,7 @@ input.invalid{border-color:var(--bad);background:var(--badbg)}
       <input id="impFile" type="file" accept="application/json,.json" hidden>
       <p id="dataMsg" role="alert" class="msg"></p>
     </div>
+    <p class="appver" id="appVer">Guichet Plus &middot; Version 1.0.1</p>
   </section>
   <!-- every module adds its own <section id="view-ID"> here automatically -->
 </main>
@@ -308,9 +312,25 @@ input.invalid{border-color:var(--bad);background:var(--badbg)}
     $('pageTitle').textContent = mod ? App.t(mod.name) : App.t('appTitle');
     document.title = (mod ? App.t(mod.name) + ' – ' : '') + App.t('appTitle') + ' – La Poste Tunisienne';
     if (mod) { if (mod.show) mod.show($('view-' + mod.id)); }
-    else { var tt = App.stockTotals(); $('homeSum').textContent = App.t('homeSummary', { n: tt.n, x: App.fmt(tt.v) }); }
+    else { var tt = App.stockTotals(); $('homeSum').textContent = App.t('homeSummary', { n: tt.n, x: App.fmt(tt.v) }); updateBackupInfo(); }
   }
   App.fmt = function (mm) { return Math.floor(mm / 1000) + '.' + String(mm % 1000).padStart(3, '0'); };
+
+  /* ---------- backup reminder (home page) ---------- */
+  var BKEY = 'stampcalc.lastbackup.v1', BACKUP_DAYS = 7;
+  App.markBackup = function () { App.jset(BKEY, Date.now()); };
+  function updateBackupInfo() {
+    var el = $('backupInfo'); if (!el) return;
+    var t = App.jget(BKEY, null), txt, stale = false;
+    if (typeof t !== 'number' || !isFinite(t)) { txt = App.t('backupNever'); stale = true; }
+    else {
+      var d = Math.max(0, Math.floor((Date.now() - t) / 86400000));
+      txt = d === 0 ? App.t('backupToday') : d === 1 ? App.t('backupYesterday') : App.t('backupDays', { n: d });
+      if (d >= BACKUP_DAYS) { txt += App.t('backupStale'); stale = true; }
+    }
+    el.textContent = txt; el.className = 'bkinfo ' + (stale ? 'err' : 'okmsg');
+  }
+  App.updateBackupInfo = updateBackupInfo;
 
   function applyLang() {
     document.documentElement.lang = App.lang;
@@ -396,12 +416,14 @@ input.invalid{border-color:var(--bad);background:var(--badbg)}
     fr: {
       appTitle: 'Guichet Plus', brand: 'La Poste Tunisienne', homeBtn: 'Accueil', homeTitle: 'Que voulez-vous faire ?',
       homeSummary: '{n} timbres en stock · valeur {x} DT',
+      backupNever: 'Aucune sauvegarde effectuée. Exportez vos données maintenant.', backupToday: 'Dernière sauvegarde : aujourd\u2019hui', backupYesterday: 'Dernière sauvegarde : hier', backupDays: 'Dernière sauvegarde : il y a {n} jours', backupStale: ' – pensez à exporter vos données.',
       printBtn: 'Imprimer / Enregistrer en PDF', agentLabel: 'Matricule', agentPh: 'Matricule (mémorisé)', agentHelp: 'Ce matricule apparaît uniquement sur les documents imprimés.', printedOn: 'Imprimé le',
       signAgent: 'Signature de l\u2019agent', signChief: 'Visa du responsable'
     },
     en: {
       appTitle: 'Guichet Plus', brand: 'La Poste Tunisienne', homeBtn: 'Home', homeTitle: 'What do you want to do?',
       homeSummary: '{n} stamps in stock · value {x} DT',
+      backupNever: 'No backup made yet. Export your data now.', backupToday: 'Last backup: today', backupYesterday: 'Last backup: yesterday', backupDays: 'Last backup: {n} days ago', backupStale: ' – remember to export your data.',
       printBtn: 'Print / Save as PDF', agentLabel: 'Matricule', agentPh: 'Matricule (remembered)', agentHelp: 'This matricule appears only on printed documents.', printedOn: 'Printed on',
       signAgent: 'Agent signature', signChief: 'Supervisor approval'
     }
@@ -1398,6 +1420,7 @@ input.invalid{border-color:var(--bad);background:var(--badbg)}
     document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     dmsg(A.t('exportOk'), false);
+    A.markBackup(); A.updateBackupInfo();
   }
 
   function importText(text) {
